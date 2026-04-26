@@ -1,0 +1,117 @@
+---
+title: "Building Observable Systems: Lessons from Instrumenting 12 Microservices"
+date: "2025-03-05"
+description: "What we learned rolling out OpenTelemetry across a distributed system — the hard parts, the wins, and what we'd do differently."
+tags: ["observability", "opentelemetry", "distributed-systems", "devops"]
+published: true
+---
+
+Observability is one of those things that feels optional until your system is on fire at 2am and you can't tell which service caused it.
+
+Last year I led the effort to instrument 12 Node.js microservices with OpenTelemetry. Here's what I'd tell myself before we started.
+
+## Why OpenTelemetry
+
+We had a patchwork of logging solutions — some services used Winston with Datadog transport, others used `console.log` and a custom log shipper, and two services had no structured logging at all.
+
+The problems were predictable:
+- **No distributed tracing**: a slow request crossed 4 services but logs had no shared identifier to connect them.
+- **Inconsistent structure**: querying across logs meant writing different Datadog queries per service.
+- **Vendor lock-in**: switching from Datadog to Grafana meant re-instrumenting everything.
+
+OpenTelemetry is vendor-neutral by design. You instrument once, then choose your backend (Datadog, Jaeger, Grafana Tempo, Honeycomb) independently.
+
+## The Three Pillars in Practice
+
+### Traces — The Game Changer
+
+Distributed traces were the single biggest observability win. Once a trace ID propagates across service boundaries via HTTP headers (`traceparent`), you can see the entire journey of a single request across all 12 services in one waterfall view.
+
+```typescript
+import { NodeSDK } from "@opentelemetry/sdk-node";
+import { getNodeAutoInstrumentations } from "@opentelemetry/auto-instrumentations-node";
+
+const sdk = new NodeSDK({
+  traceExporter: new OTLPTraceExporter({ url: process.env["OTEL_EXPORTER_OTLP_ENDPOINT"] }),
+  instrumentations: [getNodeAutoInstrumentations()],
+});
+
+sdk.start();
+```
+
+`getNodeAutoInstrumentations()` instruments HTTP, gRPC, PostgreSQL, Redis, and most common Node.js libraries automatically. We had traces working in most services before writing a single custom span.
+
+### Metrics
+
+We chose to push metrics via OTLP to Prometheus rather than expose a `/metrics` scrape endpoint. Simpler network topology.
+
+```typescript
+import { metrics } from "@opentelemetry/api";
+
+const meter = metrics.getMeter("payments-service");
+const paymentCounter = meter.createCounter("payments.processed", {
+  description: "Total payments processed",
+});
+
+// In your handler:
+paymentCounter.add(1, { currency: "USD", status: "success" });
+```
+
+### Logs
+
+Structured logging with trace correlation was the last piece. We used `pino` with an OTLP log exporter, adding `trace_id` and `span_id` to every log line automatically. Now in Grafana you can jump from a trace span directly to the logs for that specific request.
+
+## The Hard Parts Nobody Talks About
+
+### Propagation Across Job Queues
+
+Trace propagation works automatically for HTTP calls. It does **not** work automatically for background jobs. If a user action triggers a background job via Bull/BullMQ, the trace context breaks.
+
+The fix is to serialise the trace context into the job payload and restore it in the worker:
+
+```typescript
+import { context, propagation } from "@opentelemetry/api";
+
+// In the producer:
+const carrier: Record<string, string> = {};
+propagation.inject(context.active(), carrier);
+await queue.add("send-email", { ...payload, _otelContext: carrier });
+
+// In the worker:
+const parentCtx = propagation.extract(context.active(), job.data._otelContext);
+context.with(parentCtx, async () => {
+  // All spans created here are children of the original trace
+  await sendEmail(job.data);
+});
+```
+
+### Cardinality Explosion
+
+We learned this one the hard way. One engineer added `user_id` as a metric label:
+
+```typescript
+requestDuration.record(ms, { route: "/api/orders", user_id: req.user.id });
+```
+
+With 100k users, that's 100k unique metric series. Prometheus slowed to a crawl in 20 minutes.
+
+**Rule**: metric labels must have **bounded cardinality**. `route`, `method`, `status_code` — fine. `user_id`, `session_id`, `request_id` — never.
+
+### Sampling
+
+With 12 services and moderate traffic, we were generating ~80GB of traces per day. Cost was unsustainable.
+
+We implemented tail-based sampling via the OpenTelemetry Collector:
+- 100% of traces where any span has `error = true`
+- 10% of successful traces
+- 100% of traces over 2000ms
+
+This dropped storage to ~12GB/day while keeping full visibility into errors and slow paths.
+
+## What I'd Do Differently
+
+1. **Start with the Collector from day one** — running it as a sidecar means you can change exporters, add sampling rules, and batch efficiently without touching application code.
+2. **Define semantic conventions in a shared package** — attribute names like `db.system`, `http.route` should be constants in a shared internal package, not strings scattered across services.
+3. **Add custom spans for business events** — auto-instrumentation covers infrastructure. Manual spans on "order placed", "payment attempted", "email sent" are what make traces actually useful for debugging business logic.
+
+Observability is not a one-time project — it's ongoing. But starting with OpenTelemetry means the foundation is solid.

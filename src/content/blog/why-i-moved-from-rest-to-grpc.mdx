@@ -1,0 +1,75 @@
+---
+title: "Why I Moved from REST to gRPC (And When to Switch Back)"
+date: "2024-11-10"
+description: "After running gRPC in production for 18 months, here's what actually changed — and the cases where REST still wins."
+tags: ["grpc", "rest", "api-design", "backend"]
+published: true
+---
+
+When I first proposed migrating our internal service communication from REST to gRPC, the team was skeptical. REST works. It's understood. Every engineer knows how to curl a REST endpoint.
+
+Eighteen months later, the migration is complete, and I have thoughts.
+
+## Why We Switched
+
+Our microservices architecture had grown to 14 services, each talking to several others. The problems started compounding:
+
+- **Schema drift**: JSON payloads evolved independently in each service. A renamed field in one service took three PRs to chase through the dependency chain.
+- **Over-fetching**: REST endpoints returned full objects. Services that needed only two fields still deserved the full payload.
+- **No contract**: There was no enforced contract between services. A breaking change only showed up at runtime.
+
+gRPC with Protocol Buffers solves all three directly.
+
+## What Actually Improved
+
+### Strongly Typed Contracts
+
+The `.proto` file becomes the single source of truth. When a field changes, `protoc` regenerates client code for every language in the stack. A breaking change fails at **compile time**, not at 3am on call.
+
+```protobuf
+service UserService {
+  rpc GetUser (GetUserRequest) returns (User);
+  rpc ListUsers (ListUsersRequest) returns (stream User);
+}
+
+message User {
+  string id = 1;
+  string email = 2;
+  string display_name = 3;
+}
+```
+
+### Streaming
+
+HTTP/2 multiplexing gives you server-side streaming for free. Our analytics pipeline went from polling an endpoint every 5 seconds to receiving a stream of events as they occur. Latency dropped from 5s average to sub-100ms.
+
+### Payload Size
+
+Protobuf binary encoding is typically 3–10x smaller than equivalent JSON. On internal traffic with thousands of calls per second, this adds up in bandwidth costs and serialisation time.
+
+## Where REST Still Wins
+
+I want to be honest: gRPC is not always the right answer.
+
+| Scenario | Preferred |
+|---|---|
+| Public-facing APIs | REST |
+| Browser clients (no gRPC-web setup) | REST |
+| Internal service-to-service | gRPC |
+| Simple CRUD with few consumers | REST |
+| Streaming / event-driven pipelines | gRPC |
+| Teams unfamiliar with Protobuf | REST (short-term) |
+
+**Browser support is the big one.** gRPC uses HTTP/2 trailers which browsers don't expose via `fetch`. You need `grpc-web` + an Envoy proxy, which adds real operational complexity. For anything your users' browsers call directly, REST (or GraphQL) is simpler.
+
+## What I'd Do Differently
+
+1. **Start with proto files before implementation** — write the contracts first, treat them as the design doc.
+2. **Invest in a Buf schema registry early** — managing `.proto` files across repos without a registry becomes a dependency nightmare.
+3. **Keep REST for external APIs** — we wasted two weeks retrofitting gRPC-web for our frontend. We should have kept REST for that layer.
+
+The migration was worth it for our internal communication layer. If your services are chatty and schema discipline is breaking down, gRPC is a serious upgrade.
+
+---
+
+*Have you made a similar migration? I'd love to hear what worked and what didn't — reach out via email or LinkedIn.*

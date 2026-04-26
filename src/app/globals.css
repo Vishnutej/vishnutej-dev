@@ -1,26 +1,102 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
+/* ── Design tokens ─────────────────────────────────────────────── */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --clr-bg:           #F9F9F7;
+  --clr-surface:      #FFFFFF;
+  --clr-surface-up:   #F3F3F0;
+  --clr-border:       #E5E5E2;
+  --clr-text:         #1A1A1A;
+  --clr-muted:        #6B7280;
+  --clr-accent:       #2563EB;
+  --clr-accent-h:     #1D4ED8;
+  --clr-highlight:    #F59E0B;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+.dark {
+  --clr-bg:           #0D0D0F;
+  --clr-surface:      #18181B;
+  --clr-surface-up:   #232327;
+  --clr-border:       #2D2D35;
+  --clr-text:         #F1F0EE;
+  --clr-muted:        #9CA3AF;
+  --clr-accent:       #3B82F6;
+  --clr-accent-h:     #60A5FA;
+  --clr-highlight:    #FBBF24;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ── Base styles ───────────────────────────────────────────────── */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--clr-bg);
+    color: var(--clr-text);
+    font-family: var(--font-body-var), ui-sans-serif, system-ui, sans-serif;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--clr-accent) 20%, transparent);
+    color: var(--clr-text);
+  }
+
+  ::-webkit-scrollbar        { width: 6px; }
+  ::-webkit-scrollbar-track  { background: var(--clr-bg); }
+  ::-webkit-scrollbar-thumb  { background: var(--clr-border); border-radius: 9999px; }
+}
+
+/* ── Utilities ─────────────────────────────────────────────────── */
+@layer utilities {
+  .glass {
+    background: rgb(255 255 255 / 0.8);
+    backdrop-filter: blur(12px) saturate(180%);
+    border: 1px solid rgb(229 229 226 / 0.5);
+  }
+
+  .dark .glass {
+    background: rgb(24 24 27 / 0.8);
+    border-color: rgb(45 45 53 / 0.5);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ── Animated gradient (hero background) ──────────────────────── */
+@keyframes gradient-shift {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.animated-gradient {
+  background: linear-gradient(
+    135deg,
+    var(--clr-bg),
+    #EFF6FF,
+    #FFFBEB,
+    var(--clr-bg)
+  );
+  background-size: 400% 400%;
+  animation: gradient-shift 12s ease infinite;
+}
+
+.dark .animated-gradient {
+  background: linear-gradient(
+    135deg,
+    var(--clr-bg),
+    #1e3a5f,
+    #1a1a0f,
+    var(--clr-bg)
+  );
+  background-size: 400% 400%;
+  animation: gradient-shift 12s ease infinite;
 }

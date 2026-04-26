@@ -1,0 +1,121 @@
+---
+title: "5 TypeScript Patterns That Changed How I Write Code"
+date: "2025-01-22"
+description: "Beyond basic types — the patterns I reach for daily that make TypeScript genuinely enjoyable."
+tags: ["typescript", "patterns", "dx"]
+published: true
+---
+
+TypeScript gets easier the more you learn its type system. But most tutorials stop at interfaces and generics. Here are five patterns I use constantly that I don't see taught enough.
+
+## 1. Discriminated Unions Over Nullable Fields
+
+Before I discovered discriminated unions, my types looked like this:
+
+```typescript
+// ❌ Before
+interface ApiResponse {
+  data?: User;
+  error?: string;
+  loading: boolean;
+}
+```
+
+The problem: nothing stops `data` and `error` from both being set. The type is lying about its own invariants.
+
+```typescript
+// ✅ After
+type ApiResponse =
+  | { status: "loading" }
+  | { status: "success"; data: User }
+  | { status: "error"; error: string };
+```
+
+Now TypeScript narrows automatically inside `if` branches. You can't access `data` without first checking `status === "success"`. The type enforces correct usage at compile time.
+
+## 2. Branded Types for ID Safety
+
+How many times have you accidentally passed a `userId` where a `postId` was expected? Both are strings — TypeScript can't help by default.
+
+```typescript
+type UserId  = string & { readonly __brand: "UserId" };
+type PostId  = string & { readonly __brand: "PostId" };
+
+function createUserId(id: string): UserId {
+  return id as UserId;
+}
+
+function getPost(id: PostId) { /* ... */ }
+
+const uid = createUserId("abc123");
+getPost(uid); // ✅ Type error! Cannot assign UserId to PostId
+```
+
+Branded types add zero runtime overhead — the `__brand` field never exists at runtime. But the compiler treats them as incompatible, preventing a whole class of bugs.
+
+## 3. `satisfies` for Config Validation
+
+The `satisfies` operator (TypeScript 4.9+) checks that a value matches a type without widening it.
+
+```typescript
+type RouteConfig = Record<string, { path: string; auth: boolean }>;
+
+const routes = {
+  home:    { path: "/",        auth: false },
+  profile: { path: "/profile", auth: true  },
+  admin:   { path: "/admin",   auth: true  },
+} satisfies RouteConfig;
+
+// routes.home.path is still typed as "/", not string
+// Hover shows the literal types — satisfies preserves them
+routes.home.path; // type: string (narrowed from config literal)
+```
+
+This is great for theme configs, environment configs, and route maps — places where you want type-checking without losing the literal types on the object itself.
+
+## 4. Template Literal Types for Event Systems
+
+TypeScript's template literal types let you build types from string patterns:
+
+```typescript
+type EventName = "user" | "post" | "comment";
+type EventType = "created" | "updated" | "deleted";
+
+type AppEvent = `${EventName}:${EventType}`;
+// "user:created" | "user:updated" | "user:deleted" | "post:created" | ...
+
+type EventHandlers = {
+  [K in AppEvent]: (payload: unknown) => void;
+};
+```
+
+Now your event bus is fully typed. Typos in event names are caught at compile time. You can auto-complete event strings in your editor.
+
+## 5. `infer` for Extracting Generic Types
+
+When you need to extract the inner type from a generic, `infer` is the tool:
+
+```typescript
+// Extract the resolved type from a Promise
+type Awaited<T> = T extends Promise<infer R> ? R : T;
+
+// Extract element type from an array
+type ElementOf<T> = T extends (infer E)[] ? E : never;
+
+// Extract return type of any function
+type ReturnOf<T extends (...args: unknown[]) => unknown> =
+  T extends (...args: unknown[]) => infer R ? R : never;
+
+// Usage
+type UserPromise = Promise<User>;
+type ResolvedUser = Awaited<UserPromise>; // User
+
+const ids = [1, 2, 3];
+type IdType = ElementOf<typeof ids>; // number
+```
+
+`infer` is what powers the built-in `ReturnType`, `Parameters`, and `Awaited` utility types in TypeScript's standard library.
+
+---
+
+These five patterns aren't advanced — they're practical. Once they click, you'll find yourself reaching for them constantly. The goal is always the same: move runtime errors into compile time.
