@@ -4,29 +4,30 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LayoutGroup } from "framer-motion";
 import { TimelineNode } from "./TimelineNode";
 import { TimelineCard } from "./TimelineCard";
-import { TimelineTrack } from "./TimelineTrack";
-import { timelineEvents } from "@/data/timeline";
+import type { TimelineEvent } from "@/lib/types";
 
-// Most-recent first
-const events = [...timelineEvents].sort(
-  (a, b) => b.startDate.localeCompare(a.startDate)
-);
+interface TimelineRootProps {
+  events: TimelineEvent[];
+}
 
-export function TimelineRoot() {
+export function TimelineRoot({ events }: TimelineRootProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const nodeRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  // Reset expanded card when the event list changes (tab switch)
+  useEffect(() => {
+    setExpandedId(null);
+  }, [events]);
 
   const toggle = useCallback((id: string) => {
     setExpandedId((prev) => (prev === id ? null : id));
   }, []);
 
-  // Keyboard navigation: arrows move focus, Enter/Space toggles
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const focused = document.activeElement;
       const idx = nodeRefs.current.findIndex((r) => r === focused);
       if (idx === -1) return;
-
       if (e.key === "ArrowDown" || e.key === "ArrowRight") {
         e.preventDefault();
         nodeRefs.current[Math.min(idx + 1, events.length - 1)]?.focus();
@@ -37,67 +38,61 @@ export function TimelineRoot() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [events]);
+
+  if (events.length === 0) {
+    return (
+      <p className="text-center text-[var(--clr-muted)] py-12">
+        No events in this timeline yet.
+      </p>
+    );
+  }
 
   return (
     <LayoutGroup>
       <div className="relative">
         {events.map((event, i) => {
           const isExpanded = expandedId === event.id;
-          // Desktop: odd indices go left, even go right
           const side = i % 2 === 0 ? "right" : "left";
 
           return (
             <div key={event.id} className="relative">
-              {/* Desktop layout: 3-column grid */}
-              <div className="hidden lg:grid lg:grid-cols-[1fr_64px_1fr] lg:gap-6 lg:items-start mb-10">
-                {/* Left card slot */}
-                <div className="flex justify-end pt-2">
+              {/* Desktop: 3-column alternating layout */}
+              <div className="hidden lg:grid lg:grid-cols-[1fr_56px_1fr] lg:gap-x-6 lg:items-start mb-8">
+                <div className="flex justify-end">
                   {side === "left" && (
-                    <div className="w-full max-w-sm">
-                      <TimelineCard
-                        event={event}
-                        isExpanded={isExpanded}
-                        onToggle={() => toggle(event.id)}
-                        side="left"
-                      />
-                    </div>
+                    <TimelineCard
+                      event={event}
+                      isExpanded={isExpanded}
+                      onToggle={() => toggle(event.id)}
+                      side="left"
+                    />
                   )}
                 </div>
 
-                {/* Center: node + track */}
                 <div className="flex flex-col items-center">
-                  {/* Top connector */}
-                  {i > 0 && (
-                    <div className="w-px flex-1 min-h-[1rem] bg-[var(--clr-border)]" />
-                  )}
+                  {i > 0 && <div className="w-px flex-1 min-h-[0.75rem] bg-[var(--clr-border)]" />}
                   <TimelineNode
                     event={event}
                     isExpanded={isExpanded}
                     onClick={() => toggle(event.id)}
                   />
-                  {/* Bottom connector */}
-                  {i < events.length - 1 && (
-                    <div className="w-px flex-1 min-h-[1rem] bg-[var(--clr-border)]" />
-                  )}
+                  {i < events.length - 1 && <div className="w-px flex-1 min-h-[0.75rem] bg-[var(--clr-border)]" />}
                 </div>
 
-                {/* Right card slot */}
-                <div className="pt-2">
+                <div>
                   {side === "right" && (
-                    <div className="w-full max-w-sm">
-                      <TimelineCard
-                        event={event}
-                        isExpanded={isExpanded}
-                        onToggle={() => toggle(event.id)}
-                        side="right"
-                      />
-                    </div>
+                    <TimelineCard
+                      event={event}
+                      isExpanded={isExpanded}
+                      onToggle={() => toggle(event.id)}
+                      side="right"
+                    />
                   )}
                 </div>
               </div>
 
-              {/* Mobile layout: 2-column (node | card) */}
+              {/* Mobile: 2-column (node | card) */}
               <div className="flex lg:hidden gap-4 mb-8">
                 <div className="flex flex-col items-center flex-shrink-0">
                   <TimelineNode

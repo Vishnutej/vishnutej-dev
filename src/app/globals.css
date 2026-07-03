@@ -82,11 +82,11 @@
     135deg,
     var(--clr-bg),
     #EFF6FF,
-    #FFFBEB,
+    #EEF2FF,
     var(--clr-bg)
   );
   background-size: 400% 400%;
-  animation: gradient-shift 12s ease infinite;
+  animation: gradient-shift 18s ease infinite;
 }
 
 .dark .animated-gradient {

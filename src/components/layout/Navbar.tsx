@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
@@ -8,14 +10,17 @@ import { useScrollSpy } from "@/hooks/useScrollSpy";
 import { siteConfig } from "@/data/config";
 import { cn } from "@/lib/utils";
 
-const sectionIds = siteConfig.nav.map((item) => item.href.replace("#", ""));
+const anchorIds = siteConfig.nav
+  .filter((item) => item.href.startsWith("#"))
+  .map((item) => item.href.replace("#", ""));
 
 export function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const lastScrollY = useRef(0);
-  const activeId = useScrollSpy(sectionIds);
+  const pathname = usePathname();
+  const activeId = useScrollSpy(anchorIds);
 
   useEffect(() => {
     const onScroll = () => {
@@ -58,21 +63,35 @@ export function Navbar() {
           {/* Desktop nav */}
           <ul className="hidden md:flex items-center gap-1">
             {siteConfig.nav.map((item) => {
-              const isActive = activeId === item.href.replace("#", "");
+              const isAnchor = item.href.startsWith("#");
+              const isActive = isAnchor
+                ? activeId === item.href.replace("#", "")
+                : pathname === item.href;
               return (
                 <li key={item.href}>
-                  <a
-                    href={item.href}
-                    onClick={(e) => { e.preventDefault(); handleNavClick(item.href); }}
-                    className={cn(
-                      "px-3 py-1.5 text-sm rounded-md transition-colors",
-                      isActive
-                        ? "text-[var(--clr-accent)] font-medium"
-                        : "text-[var(--clr-muted)] hover:text-[var(--clr-text)]"
-                    )}
-                  >
-                    {item.label}
-                  </a>
+                  {isAnchor ? (
+                    <a
+                      href={item.href}
+                      onClick={(e) => { e.preventDefault(); handleNavClick(item.href); }}
+                      className={cn(
+                        "px-3 py-1.5 text-sm rounded-md transition-colors",
+                        isActive ? "text-[var(--clr-accent)] font-medium" : "text-[var(--clr-muted)] hover:text-[var(--clr-text)]"
+                      )}
+                    >
+                      {item.label}
+                    </a>
+                  ) : (
+                    <Link
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className={cn(
+                        "px-3 py-1.5 text-sm rounded-md transition-colors",
+                        isActive ? "text-[var(--clr-accent)] font-medium" : "text-[var(--clr-muted)] hover:text-[var(--clr-text)]"
+                      )}
+                    >
+                      {item.label}
+                    </Link>
+                  )}
                 </li>
               );
             })}
@@ -133,17 +152,30 @@ export function Navbar() {
                 </button>
               </div>
               <ul className="flex flex-col gap-1 flex-1">
-                {siteConfig.nav.map((item) => (
-                  <li key={item.href}>
-                    <a
-                      href={item.href}
-                      onClick={(e) => { e.preventDefault(); handleNavClick(item.href); }}
-                      className="block px-3 py-2.5 text-sm rounded-lg text-[var(--clr-muted)] hover:text-[var(--clr-text)] hover:bg-[var(--clr-surface-up)] transition-colors"
-                    >
-                      {item.label}
-                    </a>
-                  </li>
-                ))}
+                {siteConfig.nav.map((item) => {
+                  const isAnchor = item.href.startsWith("#");
+                  return (
+                    <li key={item.href}>
+                      {isAnchor ? (
+                        <a
+                          href={item.href}
+                          onClick={(e) => { e.preventDefault(); handleNavClick(item.href); }}
+                          className="block px-3 py-2.5 text-sm rounded-lg text-[var(--clr-muted)] hover:text-[var(--clr-text)] hover:bg-[var(--clr-surface-up)] transition-colors"
+                        >
+                          {item.label}
+                        </a>
+                      ) : (
+                        <Link
+                          href={item.href}
+                          onClick={() => setMobileOpen(false)}
+                          className="block px-3 py-2.5 text-sm rounded-lg text-[var(--clr-muted)] hover:text-[var(--clr-text)] hover:bg-[var(--clr-surface-up)] transition-colors"
+                        >
+                          {item.label}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
               <a
                 href={siteConfig.resumeUrl}

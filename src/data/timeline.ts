@@ -63,6 +63,7 @@ export const timelineEvents: TimelineEvent[] = [
     startDate: "2021-03",
     description:
       "Validated cloud architecture skills across compute, storage, networking, and security on AWS.",
+    logoUrl: "/logos/aws.svg",
   },
   {
     id: "bachelors",
@@ -78,5 +79,6 @@ export const timelineEvents: TimelineEvent[] = [
       "Graduated with First Class Honours",
       "Final year project: Distributed task scheduler using Go",
     ],
+    logoUrl: "/logos/university.png",
   },
 ];

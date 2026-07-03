@@ -34,7 +34,7 @@ export function Contact() {
           {/* Left: info */}
           <div className="space-y-6">
             <p className="text-base text-[var(--clr-muted)] leading-relaxed">
-              I'm always happy to chat about interesting engineering problems, consulting
+              I&apos;m always happy to chat about interesting engineering problems, consulting
               opportunities, or open source collaboration. Response time is usually within
               a couple of days.
             </p>

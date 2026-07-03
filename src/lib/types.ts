@@ -1,6 +1,22 @@
 export interface NavItem {
   label: string;
-  href: string;
+  href: string;       // "#section" for anchors, "/path" for pages
+}
+
+export interface Certificate {
+  id: string;
+  title: string;
+  issuer: string;       // Platform or organisation, e.g. "Coursera", "AWS"
+  date: string;         // "YYYY-MM"
+  description: string;
+  skills?: string[];
+  credentialUrl?: string;
+  credentialId?: string;
+}
+
+export interface CertificateGroup {
+  topic: string;        // Sub-header label, e.g. "Cloud & Infrastructure"
+  certificates: Certificate[];
 }
 
 export interface SiteConfig {

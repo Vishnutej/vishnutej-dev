@@ -87,7 +87,7 @@ export function ContactForm() {
             Message sent!
           </h3>
           <p className="text-sm text-[var(--clr-muted)] max-w-xs">
-            Thanks for reaching out. I'll get back to you within a few days.
+            Thanks for reaching out. I&apos;ll get back to you within a few days.
           </p>
           <button
             onClick={() => { setState("idle"); setForm({ name: "", email: "", subject: "opportunity", message: "" }); }}
